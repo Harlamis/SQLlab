@@ -67,4 +67,127 @@ SELECT * FROM Country
 WHERE Continent IN ('Північна Америка', 'Південна Америка')
 AND GDP < (SELECT AVG(GDP) FROM Country WHERE Continent IN ('Північна Америка', 'Південна Америка'))
 ORDER BY GDP ASC;
-SELECT * FROM Country 
+SELECT * FROM Country;
+
+CREATE TABLE IF NOT EXISTS City (
+    idCity INT PRIMARY KEY AUTO_INCREMENT,
+    NameCity CHAR(40) NOT NULL,
+    country_idCountry INT NOT NULL,
+    District CHAR(30),
+    PopulationCity INT
+);
+
+CREATE TABLE IF NOT EXISTS CountryLanguage (
+    idLanguage INT PRIMARY KEY AUTO_INCREMENT,
+    Language CHAR(50) NOT NULL,
+    IsOfficial ENUM('T', 'F') DEFAULT 'F',
+    Percentage DECIMAL(4,1),
+    country_idCountry INT NOT NULL
+);
+
+ALTER TABLE City 
+ADD CONSTRAINT fk_city_country FOREIGN KEY (country_idCountry) REFERENCES Country(idCountry) ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE CountryLanguage 
+ADD CONSTRAINT fk_lang_country FOREIGN KEY (country_idCountry) REFERENCES Country(idCountry) ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE Country DROP COLUMN Capital;
+
+INSERT IGNORE INTO Country (idCountry, Name, Continent, Region, Population, GDP) VALUES 
+(28, 'Бельгія', 'Європа', 'Західна Європа', 11500000, 45000.00),
+(29, 'Італія', 'Європа', 'Південна Європа', 60000000, 35000.00);
+
+INSERT INTO CountryLanguage (Language, IsOfficial, Percentage, country_idCountry) VALUES 
+('Англійська', 'T', 60.0, 16), ('Французька', 'T', 20.0, 16),
+('Німецька', 'T', 1.0, 28), ('Французька', 'T', 40.0, 28), ('Нідерландська', 'T', 59.0, 28),
+('Англійська', 'T', 78.5, 12),
+('Англійська', 'T', 89.0, 26), ('Французька', 'T', 10.0, 26), 
+('Іспанська', 'T', 98.0, 9),
+('Італійська', 'T', 95.0, 29), 
+('Хінді', 'T', 41.0, 21), 
+('Китайська', 'T', 92.0, 20),
+('Німецька', 'T', 80.0, 25); 
+
+INSERT INTO City (NameCity, country_idCountry, District, PopulationCity) VALUES 
+('Брюссель', 28, 'місто-столиця', 1200000),
+('Кінгстон', 17, 'Округ 1', 100), ('Монтего-Бей', 17, 'Округ 2', 50),
+('Місто1', 24, 'Обл1', 1), ('Місто2', 24, 'Обл2', 1), ('Місто3', 24, 'Обл3', 1),
+('Місто4', 24, 'Обл4', 1), ('Місто5', 24, 'Обл5', 1), ('Місто6', 24, 'Обл6', 1),
+('Місто7', 24, 'Обл7', 1), ('Місто8', 24, 'Обл8', 1), ('Місто9', 24, 'Обл9', 1),
+('Місто10', 24, 'Обл10', 1), ('Місто11', 24, 'Обл11', 1), ('Місто12', 24, 'Обл12', 1),
+('Місто13', 24, 'Обл13', 1), ('Місто14', 24, 'Обл14', 1), ('Місто15', 24, 'Обл15', 1),
+('Місто16', 24, 'Обл16', 1), ('Місто17', 24, 'Обл17', 1), ('Місто18', 24, 'Обл18', 1),
+('Місто19', 24, 'Обл19', 1), ('Місто20', 24, 'Обл20', 1), ('Місто21', 24, 'Обл21', 1);
+
+SELECT c.Name, cl.Language 
+FROM Country c 
+JOIN CountryLanguage cl ON c.idCountry = cl.country_idCountry 
+WHERE c.Continent = 'Австралія та Океанія' AND cl.IsOfficial = 'T';
+
+SELECT c.Name 
+FROM Country c 
+LEFT JOIN CountryLanguage cl ON c.idCountry = cl.country_idCountry 
+WHERE cl.idLanguage IS NULL;
+
+SELECT DISTINCT c.Region 
+FROM Country c 
+JOIN CountryLanguage cl ON c.idCountry = cl.country_idCountry 
+WHERE cl.Language = 'Іспанська';
+
+SELECT c.Name, COUNT(DISTINCT ci.District) AS District_Count
+FROM Country c 
+JOIN City ci ON c.idCountry = ci.country_idCountry 
+GROUP BY c.Name;
+
+SELECT SUM(c.Population * cl.Percentage / 100) AS Total_German_Speakers
+FROM Country c 
+JOIN CountryLanguage cl ON c.idCountry = cl.country_idCountry 
+WHERE cl.Language = 'Німецька';
+
+SELECT ci.NameCity AS Capital, cl.Language 
+FROM Country c 
+JOIN City ci ON c.idCountry = ci.country_idCountry 
+JOIN CountryLanguage cl ON c.idCountry = cl.country_idCountry 
+WHERE c.Name = 'Бельгія' AND ci.District = 'місто-столиця' AND cl.IsOfficial = 'T';
+
+SELECT c.Name, COUNT(DISTINCT ci.District) AS District_Count
+FROM Country c 
+JOIN City ci ON c.idCountry = ci.country_idCountry 
+GROUP BY c.Name 
+HAVING COUNT(DISTINCT ci.District) > 20;
+
+SELECT c.Name, '2 Мови' AS Reason FROM Country c JOIN CountryLanguage cl ON c.idCountry = cl.country_idCountry 
+GROUP BY c.Name HAVING COUNT(cl.idLanguage) = 2
+UNION
+SELECT c.Name, '2 Області' AS Reason FROM Country c JOIN City ci ON c.idCountry = ci.country_idCountry 
+GROUP BY c.Name HAVING COUNT(DISTINCT ci.District) = 2;
+
+SELECT Language 
+FROM CountryLanguage cl 
+JOIN Country c ON cl.country_idCountry = c.idCountry 
+GROUP BY Language 
+HAVING SUM(c.Population * cl.Percentage / 100) > 
+    (SELECT SUM(co.Population * clan.Percentage / 100) 
+     FROM Country co JOIN CountryLanguage clan ON co.idCountry = clan.country_idCountry 
+     WHERE clan.Language = 'Хінді');
+     
+SELECT c.Name FROM Country c 
+JOIN CountryLanguage cl ON c.idCountry = cl.country_idCountry 
+WHERE cl.IsOfficial = 'T' 
+GROUP BY c.Name 
+HAVING COUNT(*) = (
+    SELECT COUNT(*) FROM CountryLanguage cl2 
+    JOIN Country c2 ON cl2.country_idCountry = c2.idCountry 
+    WHERE c2.Name = 'Бельгія' AND cl2.IsOfficial = 'T'
+);
+
+SELECT c.Name FROM Country c
+WHERE NOT EXISTS (
+    SELECT Language FROM CountryLanguage cl_can
+    WHERE cl_can.country_idCountry = (SELECT idCountry FROM Country WHERE Name = 'Канада')
+    AND cl_can.IsOfficial = 'T'
+    AND cl_can.Language NOT IN (
+        SELECT cl_target.Language FROM CountryLanguage cl_target
+        WHERE cl_target.country_idCountry = c.idCountry AND cl_target.IsOfficial = 'T'
+    )
+);
